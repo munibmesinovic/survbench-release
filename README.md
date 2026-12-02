@@ -7,6 +7,10 @@ landmarked arm on all four datasets and a cross-dataset transfer arm.
 SurvTRACE, SurvLatent ODE, and a summary input for Cox, DeepHit, and SurvTRACE
 are also included. We are still making edits to the release version, so bear with us!
 
+## Updates
+
+[1] DySurv: competing-risk CIF computed from cause-specific hazards.
+
 ## Setup
 
     conda env create -f environment.yml

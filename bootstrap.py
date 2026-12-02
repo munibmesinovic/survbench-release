@@ -22,6 +22,7 @@ from models.baselines._runtime import (SEEDS, cell_config, input_mode_of,
                                        runs_root)
 from survbench import registry
 from models.baselines.cox import _coxph_survival, aalen_johansen_cif
+from models.baselines.dysurv import cif_from_cause_survival
 
 GROUP = {}
 
@@ -80,6 +81,11 @@ def predictions(config, model, path, designs):
     surv = npz["surv_test"]
     grid = np.asarray(npz["cuts_test"] if "cuts_test" in npz.files else npz["cuts"],
                       dtype=float)
+    if registry_key(model) == "dysurv" and len(causes) > 1:
+        cif = cif_from_cause_survival(surv)
+        curves = {c: np.ascontiguousarray(cif[:, :, i].T)
+                  for i, c in enumerate(causes)}
+        return "cif", causes, curves, grid
     curves = {}
     for i, c in enumerate(causes):
         if surv.ndim == 2:

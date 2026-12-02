@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 from typing import Optional, Sequence
 
@@ -215,6 +216,29 @@ class DySurvLoss(nn.Module):
         return total_loss / E
 
 
+def cif_from_cause_survival(surv: np.ndarray) -> np.ndarray:
+    s = np.asarray(surv, dtype=np.float64)
+    if s.ndim == 2:
+        return 1.0 - s
+    prev = np.concatenate([np.ones_like(s[:, :1, :]), s[:, :-1, :]], axis=1)
+    ratio = np.zeros_like(s)
+    np.divide(s, prev, out=ratio, where=prev > 0)
+    h = np.clip(1.0 - ratio, 0.0, 1.0)
+    q = 1.0 - h
+    n_causes = s.shape[2]
+    share = np.zeros_like(h)
+    for size in range(1, n_causes + 1):
+        for members in itertools.combinations(range(n_causes), size):
+            p = np.ones(s.shape[:2])
+            for i in range(n_causes):
+                p = p * (h[:, :, i] if i in members else q[:, :, i])
+            for i in members:
+                share[:, :, i] += p / size
+    overall = np.cumprod(q.prod(axis=2), axis=1)
+    prior = np.concatenate([np.ones_like(overall[:, :1]), overall[:, :-1]], axis=1)
+    return np.cumsum(prior[:, :, None] * share, axis=1)
+
+
 def evaluate(
     surv_np: np.ndarray,
     durations: np.ndarray,
@@ -232,6 +256,7 @@ def evaluate(
     head_to_code = cause_code_of_head(modality_info or {})
     results: dict = {}
     ctds, ibss, iblls, aucs = [], [], [], []
+    cif_np = cif_from_cause_survival(surv_np) if num_risks > 1 else None
 
     for r in range(num_risks):
         e_label = head_to_code[r]
@@ -244,11 +269,8 @@ def evaluate(
                 if train_events_full is not None else None
             )
         else:
-            surv_r = surv_np[:, :, r]
-
-
             m = compute_competing_risks_metrics(
-                cif=1.0 - surv_r.T,
+                cif=cif_np[:, :, r].T,
                 cif_times=np.asarray(time_index, dtype=float),
                 durations=durations, events=events, cause=e_label,
                 times=(auc_times if auc_times is not None
