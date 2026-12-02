@@ -20,50 +20,6 @@ The environment pins the CUDA 13 PyTorch build the paper used and needs an NVIDI
 
     pip install -r requirements.txt
 
-## Reproduce the tables
-
-    for c in configs/*_adm*.yaml configs/*_lmk_cr.yaml; do python preprocess.py --config $c; done
-
-Builds the arrays for the admission-anchored and landmarked arms from the raw data (see below).
-
-    python build_cross_dataset.py --source-config configs/eicu_adm_v1clock.yaml --target-config configs/mimiciv_adm_v1clock.yaml --output-dir arrays/transfer_eicu_to_mimiciv --prefix eicu_to_mimiciv
-
-Builds the transfer arrays from the censored-arm eICU and MIMIC-IV arrays, on the 25 features the two share.
-
-    python train_all.py --arm all
-
-Trains every cell in `configs/hparams.yaml` into `runs/` at the seeds the paper used and skips runs already there.
-
-    python evaluate.py --arm all --runs runs
-
-Writes the mean and SD over seeds of every metric to `metrics.csv` and `metrics.json`; `--arm`, `--dataset`, and `--model` narrow it.
-
-    python bootstrap.py --workers 8
-
-Writes `bootstrap.csv` and `bootstrap.json` with 95% intervals from 1,000 resamples of test patients for each cell and each paired difference in `configs/bootstrap.yaml`.
-
-### The landmarked arm
-
-Metrics come back per landmark and as their mean.
-
-| cohort | landmarks L | reporting windows | horizon H |
-| --- | --- | --- | --- |
-| MC-MED | 2, 3, 6 h | 2, 6, 12 h | 24 h |
-| MIMIC-IV | 6, 12, 24, 48, 72 h | 24, 72, 168 h | 240 h |
-| eICU | 6, 12, 24, 48, 72 h | 24, 72, 168 h | 240 h |
-| HiRID | 24, 48, 72 h | 24, 72, 168 h | 240 h |
-
-### Patient re-splits
-
-    for s in 1 2 3; do
-      for c in configs/*_adm*.yaml configs/*_lmk_cr.yaml; do python preprocess.py --config $c --split-seed $s; done
-      python train_all.py --arm both --split-seed $s
-      python train_all.py --arm cr_lmk --split-seed $s
-      python evaluate.py --arm all --runs runs/s$s --out runs/s$s/metrics
-    done
-
-`--split-seed` redraws the patient split and trains seed 42 into `runs/s<N>` at the paper split's hyperparameters, except the summary-input Cox penaliser, which is chosen on validation concordance for each split.
-
 ## Retrain or re-tune a cell
 
     python train.py --arm sr --dataset hirid --model deephit --seed 42
