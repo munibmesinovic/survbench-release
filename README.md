@@ -11,6 +11,8 @@ are also included. We are still making edits to the release version, so bear wit
 
 [1] DySurv: competing-risk CIF computed from cause-specific hazards.
 
+[2] MIMIC-IV admission-anchored arms: a stay now enters only if the patient is alive and in the ICU at hour 24. This removes 170 of 51,838 stays with an in-ICU death before hour 24. The landmarked arm is unchanged.
+
 ## Setup
 
     conda env create -f environment.yml

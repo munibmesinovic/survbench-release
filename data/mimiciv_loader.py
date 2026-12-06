@@ -109,7 +109,9 @@ class MIMICIVDataLoader(BaseDataLoader):
                         & (cohort['anchor_age'] <= max_age)]
 
         los_hours = (cohort['outtime'] - cohort['intime']).dt.total_seconds() / 3600
-        cohort = cohort[los_hours >= min_stay_hours]
+        death_hours = (cohort['deathtime'] - cohort['intime']).dt.total_seconds() / 3600
+        cohort = cohort[(los_hours >= min_stay_hours)
+                        & ~death_hours.between(0, min_stay_hours, inclusive='left')]
 
         print(f"Full cohort size: {len(cohort)} ICU stays")
         self._cohort_df_cache = cohort
